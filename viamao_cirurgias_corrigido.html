@@ -203,6 +203,7 @@
               </div>
               <div class="chips" id="chipsReg"></div>
               <div class="inline-add"><input type="text" id="novoTamanho" placeholder="Novo tamanho de implante (ex: 4 x 8,5)"><button type="button" class="btn btn-small btn-reset" id="btnNovoTamanho">Cadastrar tamanho</button></div>
+              <div class="inline-add"><input type="text" id="novoModelo" placeholder="Novo modelo de implante (ex: Neodent)"><button type="button" class="btn btn-small btn-reset" id="btnNovoModelo">Cadastrar modelo</button></div>
             </div>
             <div class="form-group"><label>Observações</label><textarea id="inputObs"></textarea></div>
             <div class="btn-container">
@@ -210,6 +211,25 @@
               <button type="reset" class="btn btn-reset">Limpar</button>
             </div>
           </form>
+        </div>
+        <div class="card">
+          <details>
+            <summary style="cursor:pointer;font-weight:700;font-size:15px">Gerenciar listas (editar ou apagar procedimento, apagar tamanho ou modelo)</summary>
+            <p class="hint" style="margin-top:10px">Apagar tira o item das opções do cadastro. As cirurgias já registradas continuam como estão.</p>
+            <div class="form-group">
+              <label>Procedimento</label>
+              <div class="inline-add"><select id="delProcedimento"></select><button type="button" class="btn btn-small btn-reset" id="btnDelProc">Apagar procedimento</button></div>
+              <div class="inline-add"><input type="text" id="novoNomeProc" placeholder="Escolha acima e digite o novo nome"><button type="button" class="btn btn-small btn-submit" id="btnRenomProc">Renomear</button></div>
+            </div>
+            <div class="form-group">
+              <label>Tamanho de implante</label>
+              <div class="inline-add"><select id="delTamanho"></select><button type="button" class="btn btn-small btn-reset" id="btnDelTamanho">Apagar tamanho</button></div>
+            </div>
+            <div class="form-group">
+              <label>Modelo cadastrado por você</label>
+              <div class="inline-add"><select id="delModelo"></select><button type="button" class="btn btn-small btn-reset" id="btnDelModelo">Apagar modelo</button></div>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -356,6 +376,9 @@
   let estoque = {};          // mantido intacto (não é mais exibido nem alterado)
   let tamanhos = [];         // tamanhos cadastrados pelo usuário
   let procedimentos = [];    // procedimentos cadastrados pelo usuário
+  let modelos = [];          // modelos de implante cadastrados pelo usuário
+  let tamanhosOcultos = [];  // tamanhos apagados (somem das opções)
+  let procedimentosOcultos = []; // procedimentos apagados (somem das opções)
   let sugestoes = {};        // quantidades de sugestão de compra editadas
   let dadosRaw = {};         // nó inteiro do Firebase (preserva qualquer outra chave)
   let filtroClinica = 'todos';
@@ -404,11 +427,14 @@
   const filtrar = mes => cirurgias.filter(c => clinicaOk(c) && mesOk(c, mes));
   const procedimentoOf = c => c.procedimento || 'Não informado';
   const implantesOf = c => Array.isArray(c.implantes) ? c.implantes : [];
-  const procs = () => unico([...PROCEDIMENTOS_PADRAO, ...procedimentos, ...cirurgias.map(c => c.procedimento)]);
+  const procs = () => unico([...PROCEDIMENTOS_PADRAO, ...procedimentos, ...cirurgias.map(c => c.procedimento)])
+    .filter(p => !procedimentosOcultos.includes(p));
+  const modelosLista = () => unico([...MODELOS, ...modelos]);
+  const vis = l => l.filter(t => !tamanhosOcultos.includes(t));
   // Tamanhos "padrão" (GO Direct / Hybridus e registros antigos sem modelo)
   // O menu mostra só os tamanhos da lista oficial (mais os que você cadastrar pelo botão "Cadastrar tamanho")
-  const sizes = () => unico([...TAMANHOS_PADRAO, ...tamanhos]);
-  const tamanhosDoModelo = m => !m ? [] : m === 'Extra longo' ? TAM_EXTRA : m === 'Zigomático' ? TAM_ZIGO : sizes();
+  const sizes = () => vis(unico([...TAMANHOS_PADRAO, ...tamanhos]));
+  const tamanhosDoModelo = m => !m ? [] : m === 'Extra longo' ? vis(TAM_EXTRA) : m === 'Zigomático' ? vis(TAM_ZIGO) : sizes();
   const grupoDoTamanho = t => TAM_EXTRA.includes(t) ? 'Extra longo' : TAM_ZIGO.includes(t) ? 'Zigomático' : 'padrao';
   // Sem modelo escolhido, o menu de tamanho já abre com todos, agrupados por modelo
   function fillTamanhos(el, modelo) {
@@ -417,8 +443,8 @@
     const opt = l => l.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
     el.innerHTML = '<option value="">Tamanho</option>' +
       `<optgroup label="GO Direct / Hybridus">${opt(sizes())}</optgroup>` +
-      `<optgroup label="Extra longo">${opt(TAM_EXTRA)}</optgroup>` +
-      `<optgroup label="Zigomático">${opt(TAM_ZIGO)}</optgroup>`;
+      `<optgroup label="Extra longo">${opt(vis(TAM_EXTRA))}</optgroup>` +
+      `<optgroup label="Zigomático">${opt(vis(TAM_ZIGO))}</optgroup>`;
     if (atual) el.value = atual;
   }
 
@@ -438,7 +464,7 @@
   // ===== PERSISTÊNCIA (mesmo caminho e chaves de antes) =====
   function salvarDados() {
     const payload = Object.assign({}, dadosRaw, {
-      cirurgias, estoque, tamanhos, procedimentos, sugestoes,
+      cirurgias, estoque, tamanhos, procedimentos, sugestoes, modelos, tamanhosOcultos, procedimentosOcultos,
       ultimaAtualizacao: new Date().toISOString()
     });
     db.ref('controle_cirurgias').set(payload).catch(err => console.error('Erro Firebase:', err));
@@ -455,6 +481,9 @@
         estoque = d.estoque || {};
         tamanhos = d.tamanhos || [];
         procedimentos = d.procedimentos || [];
+        modelos = d.modelos || [];
+        tamanhosOcultos = d.tamanhosOcultos || [];
+        procedimentosOcultos = d.procedimentosOcultos || [];
         sugestoes = d.sugestoes || {};
       } else {
         cirurgias = JSON.parse(localStorage.getItem('cirurgias_data') || '[]');
@@ -477,9 +506,18 @@
     renderSelect($('inputProcedimento'), procs(), 'Selecione o procedimento');
     renderSelect($('inputTipo'), TIPOS, 'Selecione o tipo');
     renderSelect($('inputCarga'), CARGAS, 'Selecione a carga');
-    renderSelect($('selectModeloReg'), MODELOS, 'Modelo');
+    renderSelect($('selectModeloReg'), modelosLista(), 'Modelo');
     fillTamanhos($('selectImplanteReg'), $('selectModeloReg').value);
     if (!$('selectRegiaoReg').options.length) $('selectRegiaoReg').innerHTML = regiaoOptions();
+    renderGerenciar();
+  }
+
+  // Listas da área "Gerenciar listas" (apagar)
+  function renderGerenciar() {
+    renderSelect($('delProcedimento'), procs(), 'Escolha o procedimento');
+    fillTamanhos($('delTamanho'), '');
+    $('delTamanho').options[0].text = 'Escolha o tamanho';
+    renderSelect($('delModelo'), modelos, 'Escolha o modelo');
   }
 
   function renderChips(lista, containerId, attr) {
@@ -591,7 +629,8 @@
     const v = $('novoTamanho').value.trim();
     if (!v) return;
     if (sizes().includes(v)) { showMsg('msgErro', 'Esse tamanho já existe.'); return; }
-    tamanhos.push(v);
+    tamanhosOcultos = tamanhosOcultos.filter(t => t !== v);
+    if (!TAMANHOS_PADRAO.includes(v) && !TAM_EXTRA.includes(v) && !TAM_ZIGO.includes(v)) tamanhos.push(v);
     $('novoTamanho').value = '';
     salvarDados();
     renderSelects();
@@ -602,12 +641,85 @@
     const v = $('novoProcedimento').value.trim();
     if (!v) return;
     if (procs().includes(v)) { showMsg('msgErro', 'Esse procedimento já existe.'); return; }
-    procedimentos.push(v);
+    procedimentosOcultos = procedimentosOcultos.filter(p => p !== v);
+    if (!procedimentos.includes(v)) procedimentos.push(v);
     $('novoProcedimento').value = '';
     salvarDados();
     renderSelects();
     $('inputProcedimento').value = v;
     showMsg('msgSucesso', 'Procedimento cadastrado.');
+  });
+
+  // ===== NOVO MODELO / APAGAR (procedimento, tamanho, modelo) =====
+  $('btnNovoModelo').addEventListener('click', () => {
+    const v = $('novoModelo').value.trim();
+    if (!v) return;
+    if (modelosLista().some(m => norm(m) === norm(v))) { showMsg('msgErro', 'Esse modelo já existe.'); return; }
+    if (/[·@]/.test(v)) { showMsg('msgErro', 'O nome do modelo não pode ter os símbolos · ou @.'); return; }
+    modelos.push(v);
+    $('novoModelo').value = '';
+    salvarDados();
+    renderSelects();
+    $('selectModeloReg').value = v;
+    fillTamanhos($('selectImplanteReg'), v);
+    showMsg('msgSucesso', 'Modelo cadastrado. Ele usa a mesma lista de tamanhos de GO Direct / Hybridus.');
+  });
+
+  $('btnDelProc').addEventListener('click', () => {
+    const v = $('delProcedimento').value;
+    if (!v) { showMsg('msgErro', 'Escolha o procedimento que quer apagar.'); return; }
+    const n = cirurgias.filter(c => c.procedimento === v).length;
+    if (!confirm(`Apagar o procedimento "${v}" das opções?` + (n ? `\n${n} cirurgia(s) já registrada(s) com ele continuam como estão.` : ''))) return;
+    procedimentos = procedimentos.filter(p => p !== v);
+    if (!procedimentosOcultos.includes(v)) procedimentosOcultos.push(v);
+    salvarDados();
+    renderSelects();
+    showMsg('msgSucesso', 'Procedimento apagado das opções.');
+  });
+
+  // Editar (renomear) procedimento: vale para as opções e para as cirurgias já registradas
+  $('delProcedimento').addEventListener('change', () => { $('novoNomeProc').value = $('delProcedimento').value; });
+  $('btnRenomProc').addEventListener('click', () => {
+    const velho = $('delProcedimento').value, novo = $('novoNomeProc').value.trim();
+    if (!velho) { showMsg('msgErro', 'Escolha o procedimento que quer editar.'); return; }
+    if (!novo || novo === velho) { showMsg('msgErro', 'Digite o novo nome do procedimento.'); return; }
+    if (procs().some(p => p !== velho && norm(p) === norm(novo))) { showMsg('msgErro', 'Já existe um procedimento com esse nome.'); return; }
+    const n = cirurgias.filter(c => c.procedimento === velho).length;
+    if (!confirm(`Renomear "${velho}" para "${novo}"?` + (n ? `\n${n} cirurgia(s) já registrada(s) também passam a usar o novo nome.` : ''))) return;
+    cirurgias.forEach(c => { if (c.procedimento === velho) c.procedimento = novo; });
+    procedimentos = procedimentos.filter(p => p !== velho);
+    if (!procedimentos.includes(novo) && !PROCEDIMENTOS_PADRAO.includes(novo)) procedimentos.push(novo);
+    procedimentosOcultos = procedimentosOcultos.filter(p => p !== novo);
+    if (!procedimentosOcultos.includes(velho)) procedimentosOcultos.push(velho);
+    if (procAtual === velho) procAtual = novo;
+    $('novoNomeProc').value = '';
+    salvarDados();
+    renderSelects();
+    renderTudo();
+    showMsg('msgSucesso', 'Procedimento renomeado.');
+  });
+
+  $('btnDelTamanho').addEventListener('click', () => {
+    const v = $('delTamanho').value;
+    if (!v) { showMsg('msgErro', 'Escolha o tamanho que quer apagar.'); return; }
+    const n = cirurgias.filter(c => implantesOf(c).some(i => tamanhoDe(i) === v)).length;
+    if (!confirm(`Apagar o tamanho "${v}" das opções?` + (n ? `\n${n} cirurgia(s) já registrada(s) com ele continuam como estão.` : ''))) return;
+    tamanhos = tamanhos.filter(t => t !== v);
+    if (!tamanhosOcultos.includes(v)) tamanhosOcultos.push(v);
+    salvarDados();
+    renderSelects();
+    showMsg('msgSucesso', 'Tamanho apagado das opções.');
+  });
+
+  $('btnDelModelo').addEventListener('click', () => {
+    const v = $('delModelo').value;
+    if (!v) { showMsg('msgErro', 'Escolha o modelo que quer apagar.'); return; }
+    const n = cirurgias.filter(c => implantesOf(c).some(i => modeloDe(i).startsWith(v + SEP))).length;
+    if (!confirm(`Apagar o modelo "${v}" das opções?` + (n ? `\n${n} cirurgia(s) já registrada(s) com ele continuam como estão.` : ''))) return;
+    modelos = modelos.filter(m => m !== v);
+    salvarDados();
+    renderSelects();
+    showMsg('msgSucesso', 'Modelo apagado das opções.');
   });
 
   // ===== DASHBOARD =====
@@ -741,7 +853,7 @@
     renderSelect($('editProcedimento'), procs(), 'Selecione o procedimento', c.procedimento || '');
     renderSelect($('editTipo'), TIPOS, 'Selecione o tipo', tipoOf(c));
     renderSelect($('editCarga'), CARGAS, 'Selecione a carga', cargaOf(c) === 'Não informado' ? '' : cargaOf(c));
-    renderSelect($('selectModeloEdit'), MODELOS, 'Modelo', '');
+    renderSelect($('selectModeloEdit'), modelosLista(), 'Modelo', '');
     fillTamanhos($('editSelectImplante'), '');
     $('selectRegiaoEdit').innerHTML = regiaoOptions();
     $('editNome').value = c.nome || '';
