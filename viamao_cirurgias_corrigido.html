@@ -220,6 +220,7 @@
               <label>Procedimento</label>
               <div class="inline-add"><select id="delProcedimento"></select><button type="button" class="btn btn-small btn-reset" id="btnDelProc">Apagar procedimento</button></div>
               <div class="inline-add"><input type="text" id="novoNomeProc" placeholder="Escolha acima e digite o novo nome"><button type="button" class="btn btn-small btn-submit" id="btnRenomProc">Renomear</button></div>
+              <div id="listaRenomeados" class="hint" style="display:none;margin-top:10px"></div>
             </div>
             <div class="form-group">
               <label>Tamanho de implante</label>
@@ -684,9 +685,17 @@
     if (!velho) { showMsg('msgErro', 'Escolha o procedimento que quer editar.'); return; }
     if (!novo || novo === velho) { showMsg('msgErro', 'Digite o novo nome do procedimento.'); return; }
     if (procs().some(p => p !== velho && norm(p) === norm(novo))) { showMsg('msgErro', 'Já existe um procedimento com esse nome.'); return; }
-    const n = cirurgias.filter(c => c.procedimento === velho).length;
-    if (!confirm(`Renomear "${velho}" para "${novo}"?` + (n ? `\n${n} cirurgia(s) já registrada(s) também passam a usar o novo nome.` : ''))) return;
+    const afetados = cirurgias.filter(c => c.procedimento === velho);
+    const n = afetados.length;
+    const nomes = afetados.map(c => (c.nome || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt'));
+    const resumo = nomes.slice(0, 25).join('\n') + (nomes.length > 25 ? `\n... e mais ${nomes.length - 25} (a lista completa fica na tela depois)` : '');
+    if (!confirm(`Renomear "${velho}" para "${novo}"?` + (n ? `\n\n${n} cirurgia(s) já registrada(s) vão passar a usar o novo nome. Pacientes:\n${resumo}` : ''))) return;
     cirurgias.forEach(c => { if (c.procedimento === velho) c.procedimento = novo; });
+    const box = $('listaRenomeados');
+    if (n) {
+      box.innerHTML = `<b>Alterado de "${esc(velho)}" para "${esc(novo)}" — ${n} paciente(s):</b><br>${nomes.map(esc).join(' · ')}`;
+      box.style.display = '';
+    } else { box.style.display = 'none'; }
     procedimentos = procedimentos.filter(p => p !== velho);
     if (!procedimentos.includes(novo) && !PROCEDIMENTOS_PADRAO.includes(novo)) procedimentos.push(novo);
     procedimentosOcultos = procedimentosOcultos.filter(p => p !== novo);
