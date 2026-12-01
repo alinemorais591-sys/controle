@@ -531,18 +531,21 @@ function delItem(t,id){if(!confirm(`Apagar "${nm(t,id)}" das duas clínicas?`))r
 /* ============ COMPRAS ============ */
 pg.compras={
  mount(){$('#main').innerHTML=`<div class="tools"><div class="seg" id="pcSeg">${CL.map(c=>`<button data-k="${c.k}" onclick="S.pc='${c.k}';update()">${c.n}</button>`).join('')}</div>
-  <select id="pcM" style="width:auto" onchange="S.month=this.value;update()">${monthsBack(12).reverse().map(m=>`<option value="${m}" ${m===S.month?'selected':''}>Consumo de ${MN[+m.slice(5)-1]}/${m.slice(0,4)}</option>`).join('')}</select><span style="flex:1"></span>
+  <select id="pcM" style="width:auto" onchange="S.month=this.value;update()">${monthsBack(12).reverse().map(m=>`<option value="${m}" ${m===S.month?'selected':''}>Consumo de ${MN[+m.slice(5)-1]}/${m.slice(0,4)}</option>`).join('')}</select>
+  <input type="search" id="pcQ" placeholder="Buscar material…" style="max-width:260px" oninput="S.q=this.value;update()"><span style="flex:1"></span>
   <button class="btn ghost" onclick="copySug()">Copiar lista</button><button class="btn blue" onclick="csvSug()">Baixar Excel (CSV)</button></div>
   <div class="card" style="margin-bottom:14px;font-size:13.5px;color:var(--mut)">A lista mostra tudo o que teve <b>consumo no mês</b> ou precisa de reposição. Pedir = maior valor entre (consumo do mês + emprestado sem devolução) e estoque mínimo, menos o estoque atual (— = estoque suficiente). A coluna Emprestado mostra quanto esta clínica emprestou no mês.<br>Clique no <b>Estoque</b> para corrigir uma divergência e altere o <b>Pedir</b> para escolher quanto comprar (fica salvo para todos; apague o número para voltar à sugestão).</div>
   <div class="tw"><table class="tbl"><thead><tr><th>Material</th><th class="num">Estoque</th><th class="num">Consumo mês</th><th class="num">Emprestado</th><th class="num">Pedir</th></tr></thead><tbody id="pcB"></tbody></table></div>`},
  update(){
   S.pc=S.pc||(S.clin==='viamao'?'viamao':'esteio');
   document.querySelectorAll('#pcSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.pc));
-  const rows=sug();
+  const all=sug(),q=semAc(S.q||'').trim();
+  const rows=q?all.filter(r=>semAc(r.nome).includes(q)):all;
   const c=S.pc;
-  $('#pcB').innerHTML=rows.length?rows.map(r=>`<tr><td class="nm">${esc(r.nome)}</td><td class="num"><span class="qv ck ${r.est<=0?'z':r.est<=minOf('materiais',r.id)?'low':''}" title="Clique para ajustar divergência" onclick="ajModal('materiais','${c}','${r.id}')">${r.est}</span></td><td class="num">${r.con}</td><td class="num">${r.emp||r.ab?`${r.emp}${r.ab?`<div class="sub">${r.ab} sem devolução</div>`:''}`:'—'}</td><td class="num"><input class="qi ${r.man?'man':''}" type="number" min="0" inputmode="numeric" value="${r.pedir}" title="Altere para escolher quanto comprar (apague para voltar à sugestão)" onfocus="this.select()" onchange="setPed('${c}','${r.id}',this.value)">${r.man?`<div class="sub">sugestão ${r.auto} • <a style="cursor:pointer;text-decoration:underline" onclick="setPed('${c}','${r.id}','')">voltar</a></div>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Sem consumo nem reposição neste período</td></tr>';
+  $('#pcB').innerHTML=!rows.length&&q?`<tr><td colspan="5" class="empty">Nenhum material encontrado para "${esc(S.q)}"</td></tr>`:rows.length?rows.map(r=>`<tr><td class="nm">${esc(r.nome)}</td><td class="num"><span class="qv ck ${r.est<=0?'z':r.est<=minOf('materiais',r.id)?'low':''}" title="Clique para ajustar divergência" onclick="ajModal('materiais','${c}','${r.id}')">${r.est}</span></td><td class="num">${r.con}</td><td class="num">${r.emp||r.ab?`${r.emp}${r.ab?`<div class="sub">${r.ab} sem devolução</div>`:''}`:'—'}</td><td class="num"><input class="qi ${r.man?'man':''}" type="number" min="0" inputmode="numeric" value="${r.pedir}" title="Altere para escolher quanto comprar (apague para voltar à sugestão)" onfocus="this.select()" onchange="setPed('${c}','${r.id}',this.value)">${r.man?`<div class="sub">sugestão ${r.auto} • <a style="cursor:pointer;text-decoration:underline" onclick="setPed('${c}','${r.id}','')">voltar</a></div>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Sem consumo nem reposição neste período</td></tr>';
  }
 };
+const semAc=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 /* quantidade escolhida para o pedido (por clínica e mês); vazio volta para a sugestão automática */
 function setPed(c,id,v){
  const p=R(`pedidos/${c}/${S.month}/${id}`),n=parseInt(v);
