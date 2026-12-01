@@ -330,7 +330,7 @@ pg.dashboard={
 
 /* ============ CONSUMO / MOVIMENTAÇÕES ============ */
 const OPS={materiais:[['entrada','Entrada (compra)'],['saida','Saída'],['emprestimo','Empréstimo p/ outra clínica'],['ajuste','Ajuste de divergência']],componentes:[['compra','Compra (entrada)'],['contagem','Contagem final do mês']],implantes:[['compra','Compra (entrada)'],['contagem','Contagem final do mês']]};
-const LOCAIS=[1,2,3,4,5,6].map(n=>'Consultório '+n);
+const LOCAIS=[1,2,3,4,5,6].map(n=>'Consultório '+n).concat('Bloco Cirúrgico');
 const OPN={entrada:'Entrada',saida:'Saída',compra:'Compra',contagem:'Contagem',ajuste:'Ajuste',emprestimo:'Empréstimo',devolucao:'Devolução'};
 const pendEmp=m=>Math.max(0,(+m.qtd||0)-(+m.devolvido||0));
 const sgn=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
